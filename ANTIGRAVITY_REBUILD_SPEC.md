@@ -6,6 +6,36 @@ Current code: `src/app_gui.py` (GUI + grading), `src/auto_iuh.py`, tests in `src
 
 ---
 
+## 0. URGENT: Oxford midterm next week (do this first)
+
+The teacher must mark a **new Oxford midterm writing test (AVCB) in the week of 14 December 2026**. It has never been marked before: there are no gold-standard examples and no calibrated rubric. **Only the work in this section must be finished before then.** Everything else in this spec comes after.
+
+**About the test:**
+- Same shape as the Cambridge tests: Part 1 + Part 2, criteria `c`/`o`/`g`/`v` each 0–5, same score formula, same Moodle collection and Excel/Moodle upload.
+- **Part 1: describe a picture.** The grader must see the picture for each prompt code.
+- **Part 2: describe a person, guided by hint questions.** Content is judged on whether every hint question is answered.
+- Rule profile: `OXFORD_GIUA_KI` (already exists in `MARKING_RULE_PROFILES` in `src/app_gui.py`). Draft rules: **`MARKING_RULES_OXFORD_GIUA_KI.md`** (repo root). Items marked **⚠️ GV XÁC NHẬN** must be confirmed by the teacher before grading. Keep the version tag line exactly as it is, or the app will overwrite the file with its default template (`load_marking_rules()` checks for it).
+
+**Minimum work, in this order:**
+
+1. **Back up first.** Keep a copy of the current `IUH_Writing_AI_Suite.exe` (e.g. `IUH_Writing_AI_Suite_backup_v11.exe`) and record the current commit hash in `PROJECT_MEMORY.md`, so the old API grading can be restored if Antigravity is unavailable during marking.
+2. **Delete in-app API grading** (teacher's decision, see section 4).
+3. **Store AI and teacher scores separately** (section 2.4, P7). Needed now so this first Oxford class becomes data for improving the rubric later.
+4. **Export job file** (section 2.2) with two additions for Oxford:
+   - **Part 1 pictures:** for each Part 1 prompt code, the job file references a picture file, e.g. `"picture": "pictures/<prompt_code>.png"` inside the class folder. The app asks the teacher to pick the picture file per prompt code if it is missing (pictures may not come from Moodle automatically).
+   - **Part 2 hint questions:** stored per prompt code as a list, e.g. `"hint_questions": ["Who is he/she?", "What does he/she look like?", ...]`, extracted from the prompt text (the teacher can correct them before export).
+5. **`/grade-class` workflow + `src/validate_ai_grades.py` + import** (sections 2.3, 2.4, 3). For Part 1 the grader **must open the picture** and only count details that are really in it. Range hints (e.g. `3-4`) are especially important on this first, uncalibrated test.
+6. **Review screen:** show ranges and sort uncertain essays first (section 2.4). Other UI work can wait.
+
+**Calibration on day one (teacher workflow, write it into the `/grade-class` workflow instructions):**
+1. Before grading a whole class, the teacher hand-grades **about 10 essays per part**, picked to cover strong, average and weak essays, with a short reason for each.
+2. These become the first examples in `grading_examples/examples_by_prompt_code.json` for the Oxford prompt codes.
+3. Antigravity grades those same 10 first; compare with the teacher's scores. If many differ, fix the draft rules with the teacher **before** grading the rest of the class.
+
+**Not needed before the test:** accuracy report UI (the stored AI vs teacher scores are enough for now), automatic example suggestions, `/suggest-rubric-fixes`, other UI polish, Cambridge rubric rule IDs.
+
+---
+
 ## 1. Problems found in the interview
 
 | # | Problem | Evidence |
@@ -161,29 +191,37 @@ When the teacher approves a class:
 
 ---
 
-## 4. Existing in-app API grading
+## 4. Delete in-app API grading (teacher's decision, do it now)
 
-The interview chose **Antigravity agents only** for grading. Keep the current Gemini API code working but move it behind an "Advanced" option, so the app still works if Antigravity is unavailable. Do not delete it. If kept, fix its round 2 default: `gemini-3.7-flash` must not be the arbitrator (see P9).
+The teacher decided grading runs **only through Antigravity agents**. Remove from the app:
+- `_call_gemini_interactions`, `_parse_api_keys`, key/model rotation and `_DAILY_EXHAUSTED_MODELS`, `AVAILABLE_MODELS`, `DEFAULT_MODEL`, `DEFAULT_ARBITRATOR_MODEL`, thinking settings, and the grading functions that call the API (`_grade_tasks_by_prompt_clusters` and the per-cluster/arbitrator call sites);
+- the Gemini API key field, model pickers and API grading buttons in the GUI, and the floating progress bar parts that only report API calls;
+- `google-genai` from `src/requirements.txt` if nothing else uses it;
+- tests that only test API grading; update tests that touch shared code.
+
+Keep: essay fetching (F12/browser), rule profiles and `load_marking_rules()`, prompt clustering logic if the export uses it, the review screen, Excel export and Moodle upload, class-mixing protection. Existing config files may still contain an `api_key` field: ignore it, do not crash.
+
+Do this **after** step 1 of section 0 (backup + commit hash), so the old version can be restored from git history.
 
 ---
 
-## 5. Order of work
+## 5. Order of work after the Oxford midterm
 
-1. Store AI and teacher scores separately + migration of old files (P7). Small and unblocks everything else.
-2. Accuracy report (measure the current state before changing grading).
-3. Rubric IDs + repeated-error rule (after the teacher confirms the cap numbers).
-4. Export / import + validator + `/grade-class` workflow.
-5. Review UI improvements (ranges, uncertain-first sort, notes).
-6. Example bank + migration of gold-standard classes.
-7. `/suggest-rubric-fixes` workflow.
+Section 0 comes first. After the test:
 
-After step 4, grade one already-approved class again and compare with the teacher's final scores in the accuracy report before using it on a new class.
+1. Accuracy report (section 2.5 step 2), starting with the Oxford class data.
+2. Update `MARKING_RULES_OXFORD_GIUA_KI.md` from the teacher's corrections on the Oxford class (teacher approves every change).
+3. Rubric IDs for all rule files + the repeated-error rule in the Cambridge rules.
+4. Rest of the review UI improvements (accept buttons, notes).
+5. Example bank automation + migration of the Cambridge gold-standard classes.
+6. `/suggest-rubric-fixes` workflow.
 
 ---
 
 ## 6. Open decisions for the teacher
 
-- [ ] Grammar cap numbers for repeated errors (section 2.6).
+- [ ] **Before the Oxford test:** confirm every ⚠️ GV XÁC NHẬN item in `MARKING_RULES_OXFORD_GIUA_KI.md` (Part 1 main points, Part 2 bands, repeated-error caps, new grammar error list).
+- [ ] **Before the Oxford test:** hand-grade ~10 essays per part as the first examples.
 - [ ] Grader and checker models in Antigravity (proposed: Gemini 4 Neon + a Claude model).
 - [ ] Check Antigravity's data/training settings on the teacher's account before sending real student essays.
-- [ ] Keep or remove the in-app API grading after the new flow is proven.
+- [x] In-app API grading: **delete** (decided; section 4).
